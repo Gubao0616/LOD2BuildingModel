@@ -1,13 +1,9 @@
-from skimage import io,data,filters,segmentation,measure,morphology,color,feature,draw
-from skimage.util import img_as_ubyte
-from scipy import ndimage,optimize,signal
+from skimage import draw
+from scipy import signal
 import numpy as np
 from math import pi,sqrt,sin,cos,ceil,floor,degrees
 import cv2
-import json
 import copy
-
-import pdb 
 
 def rotate_image(image, angle):
   image_center = tuple(np.array(image.shape[1::-1]) / 2)
@@ -32,7 +28,7 @@ def findMaxRect(data):
     h = np.zeros(dtype=int, shape=data.shape)
     skip = 1
     area_max = (0, [])
-   
+
     for r in range(nrows):
         for c in range(ncols):
             if data[r][c] == skip:
@@ -59,17 +55,17 @@ def residual(angle,data):
     M = cv2.getRotationMatrix2D(((nx-1)/2,(ny-1)/2),angle,1)
     RotData = cv2.warpAffine(data,M,(nx,ny),flags=cv2.INTER_NEAREST,borderValue=1)
     rectangle = findMaxRect(RotData)
-   
+
     return 1./rectangle[0]
 
 def residual_star(args):
     return residual(*args)
-    
+
 def get_rectangle_coord(angle,data,flag_out=None):
     nx,ny = data.shape
     M = cv2.getRotationMatrix2D(((nx-1)/2,(ny-1)/2),angle,1)
     RotData = cv2.warpAffine(data,M,(nx,ny),flags=cv2.INTER_NEAREST,borderValue=1)
-    rectangle = findMaxRect(RotData)    
+    rectangle = findMaxRect(RotData)
     if flag_out:
         return rectangle[1][0], M, RotData
     else:
@@ -77,13 +73,13 @@ def get_rectangle_coord(angle,data,flag_out=None):
 
 def findRotMaxRect(data_in,flag_opt=False,flag_parallel = False, main_angle=0,flag_out=None,flag_enlarge_img=False,limit_image_size=300):
     '''
-    flag_opt     : True only nbre_angle are tested between 90 and 180 
+    flag_opt     : True only nbre_angle are tested between 90 and 180
                         and a opt descent algo is run on the best fit
                    False 100 angle are tested from 90 to 180.
     flag_parallel: only valid when flag_opt=False. the 100 angle are run on multithreading
     flag_out     : angle and rectangle of the rotated image are output together with the rectangle of the original image
     flag_enlarge_img : the image used in the function is double of the size of the original to ensure all feature stay in when rotated
-    limit_image_size : control the size numbre of pixel of the image use in the function. 
+    limit_image_size : control the size numbre of pixel of the image use in the function.
                        this speeds up the code but can give approximated results if the shape is not simple
     '''
     nx_in, ny_in = data_in.shape
@@ -95,7 +91,7 @@ def findRotMaxRect(data_in,flag_opt=False,flag_parallel = False, main_angle=0,fl
 
         if yshift == 0 and n-ny_in<=0:
             data_square[xshift:(xshift+nx_in),:                 ] = data_in[:,:]
-        else: 
+        else:
             data_square[:                 ,yshift:(yshift+ny_in)] = data_in[:,:]
     else:
         xshift = 0
@@ -113,7 +109,7 @@ def findRotMaxRect(data_in,flag_opt=False,flag_parallel = False, main_angle=0,fl
 
     # set the input data with an odd number of point in each dimension to make rotation easier
     nx,ny = data_small.shape
-    nx_extra = -nx; ny_extra = -ny   
+    nx_extra = -nx; ny_extra = -ny
     if nx%2==0:
         nx+=1
         nx_extra = 1
@@ -138,9 +134,9 @@ def findRotMaxRect(data_in,flag_opt=False,flag_parallel = False, main_angle=0,fl
     angle_selected = main_angle*180/pi
     rectangle, M_rect_max, RotData  = get_rectangle_coord(angle_selected,data,flag_out=True)
 
-    #invert rectangle 
+    #invert rectangle
     M_invert = cv2.invertAffineTransform(M_rect_max)
-    rect_coord = [rectangle[:2], [rectangle[0],rectangle[3]] , 
+    rect_coord = [rectangle[:2], [rectangle[0],rectangle[3]] ,
                   rectangle[2:], [rectangle[2],rectangle[1]] ]
 
     rect_coord_ori = []
@@ -152,7 +148,7 @@ def findRotMaxRect(data_in,flag_opt=False,flag_parallel = False, main_angle=0,fl
     for coord in rect_coord_ori:
         coord_out.append(    [ scale_factor*round(       coord[0]-(nx/2-nx_odd/2),0)-xshift,\
                                scale_factor*round((ny-1)-coord[1]-(ny/2-ny_odd/2),0)-yshift])
-    
+
     coord_out_rot = []
     coord_out_rot_h = []
     for coord in rect_coord:
@@ -166,7 +162,7 @@ def findRotMaxRect(data_in,flag_opt=False,flag_parallel = False, main_angle=0,fl
     elif flag_out == 'rotation':
         return coord_out, angle_selected, coord_out_rot
     else:
-        pdb.set_trace()
+        pass
 
 
 #########################################################
@@ -211,14 +207,14 @@ def getgridmask(bd_imr,recori,im_0):
             rec1[0]=minr-1
         if bd_ime[maxr+1,minc:maxc].min()==0:
             rec1[1]=maxr+1
-        
+
         if bd_ime[rec1[0]:rec1[1],rec1[2]:rec1[3]].min()==-1:
             LRout=findRotMaxRect((1-im_0), flag_opt=True, main_angle=0)
             for k, lrout in enumerate(LRout):
                 lrout[0],lrout[1]=lrout[1],lrout[0]
             rec=np.array(LRout).T
             rec1=np.array([min(rec[1,:]),max(rec[1,:]),min(rec[0,:]),max(rec[0,:])])
-        
+
         decp=np.array([[rec1[2],rec1[3],rec1[3],rec1[2]],[rec1[0],rec1[0],rec1[1],rec1[1]]])
         bd_imf=(0*bd_ime).astype(int)
         bd_imf[int(rec1[0]):int(rec1[1]),int(rec1[2]):int(rec1[3])]=1
@@ -273,7 +269,7 @@ def getgridmask(bd_imr,recori,im_0):
 def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,img_ortho_t,L_mask,Td,Th1,Th2):
     L_num=len(pt_list_int)
     decp_rect=[]
-    
+
     #range(L_num)
     for i in range(L_num):
     #for i in range(64,L_num):
@@ -284,7 +280,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                 pt_int_temp[:, 2]) > np.shape(img_dsm_t)[0] - 10:
             decp_rect.append([])
             continue
-            
+
         #generate mask in local area
         pt_row=pt_int_temp[:,2]
         pt_col=pt_int_temp[:,1]
@@ -299,14 +295,14 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
         img_mask=np.zeros((imgsize[0],imgsize[1]),dtype=np.uint8)
         img_mask[np.where(L_mask==(i+1))]=1
         mask_height=img_mask*img_dsm_t
-        
+
         #1. rotate lines and mask to main orienatation
         ori_line=np.array(copy.deepcopy(polygon_line[i]))
         sita_v=line_int_temp[np.argmax(np.array(ori_line)[:,7]),6]
         ori0=ori_line[np.argmax(np.array(ori_line)[:,7]),6]
         orie=[]
         ori_line1=copy.deepcopy(ori_line)
-        
+
         for j, ori in enumerate(ori_line):
             if ori[6]==ori0:
                 ori_line1[j,7]=1
@@ -335,7 +331,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
             contlen=len(np.where(ori_line1[:,7]>1)[0])
         if len(orie)>0:
             orie=orie-ori0
-            
+
         #calculate rotate matrix
         r1=np.array([[cos(ori0),-sin(ori0)],[sin(ori0),cos(ori0)]])
         r2=np.array([[cos(ori0),sin(ori0)],[-sin(ori0),cos(ori0)]])
@@ -347,7 +343,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
         pt_trans_ft_m=pt_trans_ft-np.array([min(pt_trans_ft[:,0])-10,min(pt_trans_ft[:,1])-10])
         height=ceil(max(pt_trans_m[:,1]))+10
         width=ceil(max(pt_trans_m[:,0]))+10
-        
+
         #calculate and clip rotated DSM and Ortho
         bd_mask=draw.polygon2mask([height,width],np.array([pt_trans_ft_m[:,1],pt_trans_ft_m[:,0]]).T).astype(float)
         dsm_rot=rotate_image(dsm_loc,ori0)
@@ -368,14 +364,14 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
         mrot=min(mloc_inf)-10
         dsm_mask = dsm_rot_ex[min(mrot, mloc_rot + 20 - height):mrot + height,min(nrot, nloc_rot + 20 - width):nrot + width]
         ortho_mask = ortho_rot_ex[min(mrot, mloc_rot + 20 - height):mrot + height,min(nrot, nloc_rot + 20 - width):nrot + width, :]
-        
+
         #2. initial separation
         dsm_mask=dsm_mask*bd_mask
         ortho_mask[:,:,0]=ortho_mask[:,:,0]*bd_mask
         ortho_mask[:,:,1]=ortho_mask[:,:,1]*bd_mask
         ortho_mask[:,:,2]=ortho_mask[:,:,2]*bd_mask
         (ty,tx)=np.where(bd_mask==1)
-        
+
         #direction for vertical (from up to down)
         ort_dv=[]
         dsm_dv=[]
@@ -422,7 +418,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                         -np.sum(dsm_mask[typ[0]+3,min(txp):max(txp)])/len(np.where(dsm_mask[typ[0]+3,min(txp):max(txp)]>1)[0])
                     if (abs(np.mean(mean_ort_up-mean_ort_down))>5 or abs(grad_dsm_up-grad_dsm_down)>0.5)and max(np.diff(txp))==1:
                         sp_idxv.append(idx+min(ty))
-            
+
         #direction for horizontal (from left to right)
         ort_dh=[]
         dsm_dh=[]
@@ -472,7 +468,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                         -np.sum(dsm_mask[min(typ):max(typ),txp[0]+3])/len(np.where(dsm_mask[min(typ):max(typ),txp[0]+3]>1)[0])
                     if (abs(np.mean(mean_ort_left-mean_ort_right))>5 or abs(grad_dsm_left-grad_dsm_right)>0.5)and max(np.diff(typ))==1:
                         sp_idxh.append(idx+min(tx))
-        
+
         #3. generate pyramid maximum inner rectangle in each grid level
         #generate pyramid mask
         bd_mask_t=copy.deepcopy(bd_mask)
@@ -491,7 +487,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
             im_40[:,[round(k/4) for k in sp_idxh]]=0
             im_2[:,[round(k/2) for k in sp_idxh]]=0
         im_1=bd_mask_t.astype(int)
-        
+
         #get maximum rectangles
         count_im4=np.sum(im_4)
         (m4,n4)=np.shape(im_4)
@@ -500,11 +496,11 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
         decp4=[]
         decp2=[]
         decp1=[]
-        
+
         recori=[]
         flagnum=0
         min_area=4
-        
+
         #grid level 1
         while count_im4>min_area and flagnum<20:
             LRout = findRotMaxRect((1-im_40), flag_opt=True, main_angle=0)
@@ -557,7 +553,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
         if decp_num0==0:
             decp_rect.append([])
             continue
-            
+
         #grid level 2
         im_20=copy.deepcopy(im_2)
         for j, decp in enumerate(decp4):
@@ -575,12 +571,12 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                 else:
                     bd_im4=draw.polygon2mask([m4,n4],np.array([np.array([rec[0,1]-1,rec[1,1],rec[2,1]-1,rec[3,1]]).T,rec[:,0]]).T).astype(float)
             bd_im4r_s2=cv2.resize(bd_im4,(n2,m2)).astype(int)
-            
+
             decp,bd_im2f=getgridmask(bd_im4r_s2,recori[j],im_20)
-            
+
             decp2.append(decp)
             im_20=im_20-bd_im2f
-        
+
         #grid level 3
         decp2 = [x for x in decp2 if x != []]
         im_10=copy.deepcopy(im_1)
@@ -599,13 +595,13 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                 else:
                     bd_im2=draw.polygon2mask([m2,n2],np.array([np.array([rec[0,1]-1,rec[1,1],rec[2,1]-1,rec[3,1]]).T,rec[:,0]]).T).astype(float)
             bd_im2r_s1=cv2.resize(bd_im2,(n1,m1)).astype(int)
-            
+
             decp,bd_im1f=getgridmask(bd_im2r_s1,recori[j],im_10)
 
             if len(decp) > 0:
                 decp1.append(decp)
-            im_10=im_10-bd_im1f   
-              
+            im_10=im_10-bd_im1f
+
         #4. seperation and merging
         decp1 = [x for x in decp1 if x != []]
         decp_num0 = len(decp1)
@@ -684,7 +680,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                     spdecp.extend(newrec)
                 else:
                     spdecp.append(decp1[j])
-                
+
             #merge
             sp_num=len(spdecp)
             kernel_m=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7))
@@ -762,7 +758,7 @@ def decpose_rec(pt_list_int,pt_list_float,line_list_int,polygon_line,img_dsm_t,i
                     mgdecp.append(spdecp[j])
         else:
             mgdecp=copy.deepcopy(decp1)
-        
+
         #5. transfer coordinate to whole image
         jflag=1
         mgdecp_num=len(mgdecp)
@@ -1358,3 +1354,146 @@ def decpose_rec_multi(polygon_line, pt_list_int, pt_list_float, line_list_int, i
     decp_rect=copy.deepcopy(decp_rec)
 
     return decp_rect
+
+def construct2d(decp_rec):
+    rec_list = []
+    for i in range(len(decp_rec)):
+        for j in range(len(decp_rec[i])):
+            rec_list.append(decp_rec[i][j])
+    return rec_list
+
+def process_shp(shp,tfw,imgsize):
+    st_line = []
+    line_ori = []
+    for i in range(len(shp)):
+        pt = shp[i].points
+        pt_im = []
+        for j in range(len(pt)):
+            pt_im.append([int((pt[j][0] - tfw[4]) / tfw[0]), int((pt[j][1] - tfw[5]) / tfw[3])])
+        if pt_im[0][0] > 0 and pt_im[0][0] < imgsize[1] and pt_im[0][1] > 0 and pt_im[0][1] < imgsize[0]:
+            st_line.append(pt_im)
+            dx = pt_im[1][0] - pt_im[0][0]
+            dy = pt_im[1][1] - pt_im[0][1]
+            if dx == 0:
+                dx = 0.0000001
+            line_ori.append(np.arctan(dy / dx))
+    return line_ori, st_line
+
+def CalculateAffinity(datamat):
+    X = datamat.T
+    [D, N] = np.shape(X)
+    scale_sig = 1
+    # dis = np.zeros((N, N), dtype=float)
+    diff = np.dot(np.ones((N, 1)), np.reshape(np.diag(np.dot(X.T, X)), (1, N)))
+    dis = abs(diff + diff.T - 2 * np.dot(X.T, X))
+    Affinity = np.exp(-dis / (2 * (scale_sig ** 2)))
+    return Affinity
+
+def extract_img_geo(tfw,imgsize):
+    img_geo_x=np.zeros((imgsize[0],imgsize[1]),dtype=np.float32)
+    img_geo_y=np.zeros((imgsize[0],imgsize[1]),dtype=np.float32)
+    for i in range(imgsize[0]):
+        img_geo_y[i,:]=tfw[5]+tfw[3]*i
+    for i in range(imgsize[1]):
+        img_geo_x[:,i]=tfw[4]+tfw[0]*i
+    return img_geo_x, img_geo_y
+
+def construct2d_OSM(shape2d,img_geo_x,img_geo_y,st_line):
+    # calculate building orientation
+    build_ori = np.zeros((len(shape2d), 1), dtype=float)
+    for i, rec in enumerate(shape2d):
+        dx = rec[2] - rec[4]
+        dy = rec[3] - rec[5]
+        if dx == 0:
+            dx = 0.0000001
+        build_ori[i] = np.arctan(dy / dx)
+
+    # 1.graph-cut optimization for orientation
+    n_class = len(st_line)
+    n_node = len(build_ori)
+    unary = np.zeros((n_node, n_class), dtype=float)
+    for i in range(n_node):
+        rec = shape2d[i]
+        rec_x = (rec[2] + rec[6]) / 2
+        rec_y = (rec[3] + rec[7]) / 2
+        geo_x = img_geo_x[int(rec_y), int(rec_x)]
+        geo_y = img_geo_y[int(rec_y), int(rec_x)]
+        pt_geo = np.array([geo_x, geo_y])
+        for j in range(n_class):
+            st_pt = st_line[j]
+            st_x = (st_pt[0][0] + st_pt[1][0]) / 2
+            st_y = (st_pt[0][1] + st_pt[1][1]) / 2
+            geo_x = img_geo_x[int(st_y), int(st_x)]
+            geo_y = img_geo_y[int(st_y), int(st_x)]
+            st_geo = np.array([geo_x, geo_y])
+            dist = sqrt(sum((pt_geo - st_geo) ** 2))
+            unary[i, j] = dist
+
+    # edge_w=CalculateAffinity(build_ori.T)
+    # labels=gco.cut_grid_graph_simple(unary, edge_w*100, n_iter=-1)
+    labels = np.argmin(unary, axis=1)
+
+    # 2.refine building orientation
+    for i in range(n_node):
+        rec = shape2d[i]
+        st_pt = st_line[labels[i]]
+        dx = st_pt[1][0] - st_pt[0][0]
+        dy = st_pt[1][1] - st_pt[0][1]
+        if dx == 0:
+            dx = 0.0000001
+        st_ori = np.arctan(dy / dx)
+        if abs(st_ori - build_ori[i]) > pi / 6 and abs(st_ori - build_ori[i]) < pi / 3:
+            continue
+        # reconstruct
+        # center of building
+        cent_x = np.mean(rec[2::2])
+        cent_y = np.mean(rec[3::2])
+        # rotate
+        d_ori = build_ori[i] - st_ori
+        if abs(d_ori) > pi / 3:
+            d_ori = d_ori - pi / 2
+        r1 = np.array([[cos(d_ori), -sin(d_ori)], [sin(d_ori), cos(d_ori)]])
+        rec_xy = np.reshape(rec[2:10], (4, 2))
+        rec_xy[:, 0] -= cent_x
+        rec_xy[:, 1] -= cent_y
+        rec_new = np.dot(r1, rec_xy.T).T
+        rec_new[:, 0] += cent_x
+        rec_new[:, 1] += cent_y
+        shape2d[i][2:10] = list(rec_new.flatten())
+    return shape2d
+
+def derive_irreg(decp_rec,pt_list_int,L_mask):
+    decp_rec_reg=copy.deepcopy(decp_rec)
+    decp_ir=[]
+    for i, decp in enumerate(decp_rec_reg):
+        pt_poly=pt_list_int[i]
+        pt_row=np.array(pt_poly)[:,1]
+        pt_col=np.array(pt_poly)[:,2]
+        imgsize=np.shape(L_mask)
+        mask_poly=draw.polygon2mask(imgsize,np.array([pt_row,pt_col]).T).astype(int)
+        mask_rec=np.zeros((imgsize[0],imgsize[1]),dtype=int)
+        for j, rec in enumerate(decp):
+            tx=np.array(rec[2:9:2])
+            ty=np.array(rec[3:10:2])
+            mask_rec=mask_rec+draw.polygon2mask(imgsize,np.array([ty,tx]).T).astype(int)
+        mask_ir=mask_poly-mask_rec
+        mask_ir[np.where(mask_ir<0)]=0
+        kernel=cv2.getStructuringElement(cv2.MORPH_RECT,(3,3))
+        mask_ir_op=cv2.morphologyEx(mask_ir.astype(np.uint8), cv2.MORPH_OPEN, kernel)
+        if np.sum(mask_ir_op)>100:
+            contours, hierarchy = cv2.findContours(mask_ir_op,cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)
+            for k in range(len(contours)):
+                if len(contours[k])>2:
+                    temp_ir=[]
+                    temp_ir.append(i)
+                    temp_ir.extend(np.reshape(contours[k],(len(contours[k]),2)))
+                    decp_ir.append(temp_ir)
+    return decp_rec_reg, decp_ir
+
+def list2dsm(dsmlist,img_dsm_t):
+    building_dsm = copy.deepcopy(img_dsm_t)
+    for i,dlist in enumerate(dsmlist):
+        pt_build=np.array(dlist)
+        pt_loc=pt_build[:,0:2].astype(int)
+        building_dsm[pt_loc[:,0],pt_loc[:,1]]=pt_build[:,2]
+    return building_dsm

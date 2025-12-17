@@ -1,12 +1,9 @@
-from skimage import io,data,filters,segmentation,measure,morphology,color,feature,draw
-from skimage.util import img_as_ubyte
-from scipy import ndimage
+from skimage import measure
 from rdp import rdp
 import numpy as np
 from math import pi,sqrt,sin,cos
 import cv2
 import copy
-import json
 
 def initial_line_extraction(label_mask,label_num):
     imgsize=np.shape(label_mask)
@@ -70,7 +67,7 @@ def line_adjustment(dp_line, label_num):
                     temp_line=list(poly1_line[k] for k in list(angle_idx))
                     angle_line_num[angle_num]=sum(np.array(temp_line)[:,2])
             #from first main orienation for second iteration
-            max_angle_idx=np.argmax(angle_line_num)    
+            max_angle_idx=np.argmax(angle_line_num)
             angle1=-pi/2+angle_thr*(max_angle_idx+1)
             angle2=angle1+pi/2
             angle_idxt1=set(np.where(line_ori<angle1+angle_thr/2)[0])\
@@ -99,12 +96,8 @@ def line_adjustment(dp_line, label_num):
                 &set(np.where(line_ori>angle_line-angle_thr+pi/2)[0])
             if len(angle_idxt10)>0:
                 angle_idxt1=angle_idxt1|set(angle_idxt10[0])
-            else:
-                angle_idxt1=angle_idxt1
             if len(angle_idxt20)>0:
                 angle_idxt2=angle_idxt2|set(angle_idxt20[0])
-            else:
-                angle_idxt2=angle_idxt2
             temp_line_P=np.array(list(poly1_line[k] for k in list(angle_idxt1)))
             temp_line_V=np.array(list(poly1_line[k] for k in list(angle_idxt2)))
             line_h1=temp_line_P
@@ -119,7 +112,7 @@ def line_adjustment(dp_line, label_num):
                 poly1_line.pop(k)
             flag+=1
         #write as line format
-        
+
         adj_line_list=[]
         for j, polyline in enumerate(poly2_line):
             adj_line_t=np.zeros((7,1),dtype=np.float64)
@@ -137,7 +130,7 @@ def line_adjustment(dp_line, label_num):
                 adj_line_t[2],adj_line_t[3]=adj_line_t[3],adj_line_t[2]
             adj_line_list.append(list(adj_line_t))
         adj_line.append(sorted(adj_line_list, key = lambda line: line[4]))
-    return adj_line     
+    return adj_line
 
 def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
     angle_thr=pi/9
@@ -146,7 +139,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
     main_ori=np.zeros((label_num,1),dtype=np.float64)
     pt0=[]
     reg_line=[]
-    
+
     #LSD detection and preprocessing
     img_ortho_gray = cv2.cvtColor(img_ortho_t, cv2.COLOR_BGR2GRAY)
     lsd = cv2.createLineSegmentDetector(0)
@@ -156,7 +149,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
     for i_dline in range(len(dlines_ortho)):
         dlines_ortho_ct[i_dline,0]=(dlines_ortho[i_dline,0]+dlines_ortho[i_dline,2])/2
         dlines_ortho_ct[i_dline,1]=(dlines_ortho[i_dline,1]+dlines_ortho[i_dline,3])/2
-        
+
     line_range=20
     #label_num
     for i in range(label_num):
@@ -178,7 +171,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
             temp_line=reg_line_s1[flag]
             reg_line_s1[0]=merge_line_function_dir(temp_line,reg_line_s1,0)
             reg_line_s1.pop(flag)
-        
+
         #2.remove short lines
         reg_line_s2=[]
         reg_line_s2.append(reg_line_s1[0])
@@ -198,7 +191,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
                 reg_line_s2[0]=merge_line_function(reg_line_s1,reg_line_s2,j+1,0)
             else:
                 reg_line_s2.append(reg_line_s1[j+1])
-        
+
         #3.adjust capable orienation of lines to main direction
         reg_line_s3=[]
         reg_line_s3.append(reg_line_s2[0])
@@ -226,7 +219,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
                 #reg_line_s3[0]=merge_line_function(reg_line_s3,reg_line_s2,0,j+1)
             else:
                 reg_line_s3.append(reg_line_s2[j+1])
-        
+
         #4.regularize lines to main orientation
         ori_line=np.reshape(np.array(reg_line_s3),(len(reg_line_s3),7))
         main_dir=reg_line_s3[np.argmax(ori_line[:,6])][5]
@@ -247,7 +240,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
             reg_line_s4[j][1]=sum(reglines3[0:2])/2+reglines3[6]*cos(reg_line_s4[j][5])/2
             reg_line_s4[j][2]=sum(reglines3[2:4])/2-reglines3[6]*sin(reg_line_s4[j][5])/2
             reg_line_s4[j][3]=sum(reglines3[2:4])/2+reglines3[6]*sin(reg_line_s4[j][5])/2
-            
+
             if abs(reg_line_s4[j][0]-reglines3[0])>abs(reg_line_s4[j][1]-reglines3[0]):
                 reg_line_s4[j][0],reg_line_s4[j][1]=reg_line_s4[j][1],reg_line_s4[j][0]
             if abs(reg_line_s4[j][2]-reglines3[2])>abs(reg_line_s4[j][3]-reglines3[2]):
@@ -257,7 +250,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
                     reg_line_s4[j][0],reg_line_s4[j][1]=reg_line_s4[j][1],reg_line_s4[j][0]
                 else:
                     reg_line_s4[j][2],reg_line_s4[j][3]=reg_line_s4[j][3],reg_line_s4[j][2]
-            
+
         #merge line with same direction
         reg_line_s4t=[]
         flag=-1
@@ -275,13 +268,13 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
             temp_line=reg_line_s4t[flag]
             reg_line_s4t[0]=merge_line_function_dir(temp_line,reg_line_s4t,0)
             reg_line_s4t.pop(flag)
-        
+
         #5.LSD orientation
         reg_line_mat=np.mat(np.reshape(np.array(copy.deepcopy(reg_line_s1)),(len(reg_line_s1),7)))
         range_x=np.array(reg_line_mat[:,0:2]).flatten()
         range_y=np.array(reg_line_mat[:,2:4]).flatten()
         range_loc=np.array([min(range_y),max(range_y),min(range_x),max(range_x)])
-        
+
         edge_idx=(set(np.where(dlines_ortho_ct[:,0]>range_loc[2]-line_range)[0])&\
             set(np.where(dlines_ortho_ct[:,0]<range_loc[3]+line_range)[0]))&\
             (set(np.where(dlines_ortho_ct[:,1]>range_loc[0]-line_range)[0])&\
@@ -402,10 +395,10 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
                         reg_line_lsd[k][l]=float(reg_line_lsd[k][l])
         else:
             reg_line_lsd=copy.deepcopy(reg_line_s4)
-        
-        
-        
-        
+
+
+
+
         #6.line connection
         reg_line_s5=[]
         flag=0
@@ -455,8 +448,8 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
                 reg_line_s5[flag+flag0+2][2]=ptq2[1]
                 line_num+=1
                 flag0+=1
-            flag+=1 
-        
+            flag+=1
+
         if line_num>0:
             pta=np.mat([reg_line_lsdm[j,0],reg_line_lsdm[j,2]]).T
             ptb=np.mat([reg_line_lsdm[j,1],reg_line_lsdm[j,3]]).T
@@ -502,7 +495,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
         elif ori_line<-pi/4:
             ori_line+=pi/2
         main_ori[i]=ori_line
-        
+
         pt_temp=[]
         for j in range(len(reg_line_final)-1):
             reg_line_final[j][4]=j
@@ -522,7 +515,7 @@ def line_regularization(adj_line, label_num, line_reg_thr, img_ortho_t):
 
         reg_line.append(reg_line_final)
     return reg_line,pt0,main_ori
-        
+
 def merge_line_function(reg_line_p,reg_line_n,pointer_p,pointer_n):
     tx=[reg_line_n[pointer_n][0],reg_line_p[pointer_p][1]]
     ty=[reg_line_n[pointer_n][2],reg_line_p[pointer_p][3]]
@@ -555,5 +548,3 @@ def merge_line_function_dir(temp_line,reg_line_n,pointer_n):
     reg_line_re=[newx1,newx2,newy1,newy2,reg_line_n[pointer_n][4],\
                  reg_line_n[pointer_n][5],reg_line_n[pointer_n][6]+temp_line[6]]
     return reg_line_re
-
-

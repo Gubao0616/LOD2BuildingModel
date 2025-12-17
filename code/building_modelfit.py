@@ -1,14 +1,10 @@
-from skimage import io,data,filters,segmentation,measure,morphology,color,feature,draw
-from skimage.util import img_as_ubyte
-from scipy import ndimage,optimize,signal,interpolate
+from skimage import draw
+from scipy import interpolate
 import numpy as np
-from math import pi,sqrt,sin,cos,ceil,floor,degrees
-import cv2
-import json
+from math import sqrt
 import copy
-from multiprocessing import Pool
 import warnings
-from functools import partial
+
 
 warnings.filterwarnings('ignore')
 
