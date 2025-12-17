@@ -1,13 +1,9 @@
-from skimage import io,data,filters,segmentation,measure,morphology,color,feature,draw
-from skimage.util import img_as_ubyte
-from scipy import ndimage,optimize,signal
+from skimage import io, draw
 import trimesh
 import numpy as np
-from math import pi,sqrt,sin,cos,ceil,floor,degrees
-from building_modelfit import *
 import cv2
-import json
 import copy
+from building_modelfit import fitrec, fitrec_tr, fitmod
 
 def extract_ridge_dir1(ndm):
     tempf=[]

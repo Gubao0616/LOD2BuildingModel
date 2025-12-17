@@ -1,13 +1,6 @@
-from skimage import io,data,filters,segmentation,measure,morphology,feature,draw
-from skimage.util import img_as_ubyte
-from scipy import ndimage
 import numpy as np
-import shapefile
 from math import pi,sqrt,sin,cos,exp
-import cv2
 import copy
-import json
-from building_modelfit import fitrec
 
 
 

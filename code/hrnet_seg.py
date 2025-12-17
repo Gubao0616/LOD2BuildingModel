@@ -8,11 +8,9 @@ import argparse
 from distutils.version import LooseVersion
 from multiprocessing import Queue, Process
 # Numerical libs
-import numpy as np
 import math
 import torch
 import torch.nn as nn
-from scipy.io import loadmat
 # Our libs
 from mit_semseg.config import cfg
 from mit_semseg.dataset import ValDataset
@@ -79,8 +77,8 @@ def calculate_cut_range(img_size, patch_size,overlap,pad_edge=1):
             x_e = cols
         if (pad_edge == 1): ## if the last path is not enough, then extent to the inerside.
             x_s = x_e - patch_width
-        if (pad_edge == 2):## if the last patch is not enough, then extent to the outside(with black).
-            x_s=x_s
+        # if (pad_edge == 2):## if the last patch is not enough, then extent to the outside(with black).
+        #     x_s=x_s
         while (y_e < rows):
             y_s = max(0, y_e - height_overlap)
             y_e = y_s + patch_height
@@ -88,8 +86,8 @@ def calculate_cut_range(img_size, patch_size,overlap,pad_edge=1):
                 y_e = rows
             if (pad_edge == 1): ## if the last path is not enough, then extent to the inerside.
                 y_s = y_e - patch_height
-            if (pad_edge == 2):## if the last patch is not enough, then extent to the outside(with black).
-                y_s=y_s
+            # if (pad_edge == 2):## if the last patch is not enough, then extent to the outside(with black).
+            #     y_s=y_s
             patch_range.append([int(y_s),int(y_e),int(x_s),int(x_e)])
     return patch_range
 
